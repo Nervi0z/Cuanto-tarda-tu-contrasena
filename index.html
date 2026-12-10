@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Cuánto tardarían en hackear tu contraseña?</title>
+<meta name="description" content="Comprueba en segundos cuánto tardarían en hackear tu contraseña. Todo se calcula en tu navegador, nada se envía a ningún servidor.">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; background: #0f172a; color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 20px; padding: 32px; max-width: 620px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  p { color: #cbd5e1; line-height: 1.6; }
+  label { display: block; font-weight: 600; margin: 20px 0 8px; }
+  input { width: 100%; padding: 14px 16px; font-size: 18px; border-radius: 12px; border: 2px solid #475569; background: #0f172a; color: #fff; }
+  input:focus { outline: none; border-color: #38bdf8; }
+  .row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  button { flex: 1; min-width: 140px; padding: 12px 16px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; background: #38bdf8; color: #082f49; }
+  button.secondary { background: #334155; color: #f1f5f9; }
+  .result { margin-top: 24px; padding: 20px; border-radius: 14px; background: #0f172a; border: 1px solid #334155; display: none; }
+  .result.show { display: block; }
+  .time { font-size: 32px; font-weight: 800; margin: 4px 0; }
+  .bar { height: 10px; background: #334155; border-radius: 99px; overflow: hidden; margin: 12px 0; }
+  .bar > div { height: 100%; width: 0; background: #ef4444; transition: width .3s; }
+  .tips { margin: 16px 0 0; padding-left: 20px; color: #cbd5e1; }
+  .tips li { margin: 6px 0; }
+  .note { font-size: 13px; color: #94a3b8; margin-top: 20px; }
+  .share { margin-top: 16px; font-size: 14px; }
+  a { color: #38bdf8; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>¿Cuánto tardarían en hackear tu contraseña?</h1>
+  <p>Escribe una contraseña y te digo cuánto tardaría un ataque por fuerza bruta en romperla. <strong>Todo se calcula en tu navegador. Nada se envía a ningún servidor.</strong></p>
+
+  <label for="pw">Tu contraseña</label>
+  <input id="pw" type="password" placeholder="Escribe aquí…" autocomplete="off" spellcheck="false">
+  <div class="row">
+    <button id="toggle" class="secondary" type="button">Mostrar</button>
+    <button id="gen" type="button">Generar una segura</button>
+    <button id="copy" class="secondary" type="button">Copiar</button>
+  </div>
+
+  <div class="result" id="result">
+    <div>Tu contraseña tardaría en romperse:</div>
+    <div class="time" id="time">—</div>
+    <div id="level">—</div>
+    <div class="bar"><div id="bar"></div></div>
+    <div id="entropy">—</div>
+    <ul class="tips" id="tips"></ul>
+    <div class="share">¿Te ha sorprendido? Compártelo: <a href="https://github.com/Nervi0z/cuanto-tarda-tu-contrasena" target="_blank" rel="noopener">cuanto-tarda-tu-contrasena</a></div>
+  </div>
+
+  <p class="note">Estimación con 10.000 millones de intentos por segundo, como un ataque offline con hardware potente. Las contraseñas reales se rompen antes si están en listas de contraseñas comunes, así que evita “123456”, tu fecha de nacimiento y palabras del diccionario. Usa una contraseña distinta en cada sitio y activa la autenticación en dos pasos.</p>
+</main>
+<script>
+const pw = document.getElementById('pw');
+const result = document.getElementById('result');
+const timeEl = document.getElementById('time');
+const levelEl = document.getElementById('level');
+const barEl = document.getElementById('bar');
+const entropyEl = document.getElementById('entropy');
+const tipsEl = document.getElementById('tips');
+
+function fmt(seconds) {
+  if (!isFinite(seconds)) return 'más de mil años';
+  if (seconds < 1) return 'menos de un segundo';
+  const units = [[31557600, 'año', 'años'], [86400, 'día', 'días'], [3600, 'hora', 'horas'], [60, 'minuto', 'minutos'], [1, 'segundo', 'segundos']];
+  for (const [s, sing, plur] of units) {
+    if (seconds >= s) {
+      const n = seconds / s;
+      const v = n >= 100 ? Math.round(n) : (n >= 10 ? n.toFixed(1) : n.toFixed(2));
+      return v + ' ' + (n < 2 ? sing : plur);
+    }
+  }
+  return 'menos de un segundo';
+}
+
+function check() {
+  const v = pw.value;
+  if (!v) { result.classList.remove('show'); return; }
+  let pool = 0;
+  if (/[a-z]/.test(v)) pool += 26;
+  if (/[A-Z]/.test(v)) pool += 26;
+  if (/[0-9]/.test(v)) pool += 10;
+  if (/[^a-zA-Z0-9]/.test(v)) pool += 33;
+  const entropy = v.length * Math.log2(pool || 1);
+  const guesses = Math.pow(2, entropy) / 2;
+  const seconds = guesses / 1e10;
+  const score = Math.min(100, Math.round(entropy / 80 * 100));
+  timeEl.textContent = fmt(seconds);
+  const level = entropy < 30 ? 'Muy débil' : entropy < 50 ? 'Débil' : entropy < 65 ? 'Aceptable' : entropy < 80 ? 'Fuerte' : 'Muy fuerte';
+  const color = entropy < 30 ? '#ef4444' : entropy < 50 ? '#f97316' : entropy < 65 ? '#eab308' : entropy < 80 ? '#84cc16' : '#22c55e';
+  levelEl.textContent = level;
+  levelEl.style.color = color;
+  barEl.style.width = score + '%';
+  barEl.style.background = color;
+  entropyEl.textContent = 'Entropía: ' + entropy.toFixed(1) + ' bits · ' + v.length + ' caracteres';
+  const tips = [];
+  if (v.length < 12) tips.push('Hazla de al menos 12 caracteres, mejor 16 o más.');
+  if (!/[A-Z]/.test(v)) tips.push('Añade mayúsculas.');
+  if (!/[0-9]/.test(v)) tips.push('Añade números.');
+  if (!/[^a-zA-Z0-9]/.test(v)) tips.push('Añade símbolos como ! ? # %.');
+  if (/123|qwerty|password|contraseña/i.test(v)) tips.push('Evita secuencias y palabras comunes.');
+  if (!tips.length) tips.push('Buen trabajo. Guárdala en un gestor de contraseñas y no la reutilices.');
+  tipsEl.innerHTML = tips.map(t => '<li>' + t + '</li>').join('');
+  result.classList.add('show');
+}
+
+pw.addEventListener('input', check);
+document.getElementById('toggle').addEventListener('click', e => {
+  pw.type = pw.type === 'password' ? 'text' : 'password';
+  e.target.textContent = pw.type === 'password' ? 'Mostrar' : 'Ocultar';
+});
+document.getElementById('gen').addEventListener('click', () => {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789!@#$%&*?';
+  let out = '';
+  const arr = new Uint32Array(16);
+  crypto.getRandomValues(arr);
+  for (let i = 0; i < 16; i++) out += chars[arr[i] % chars.length];
+  pw.value = out; pw.type = 'text';
+  document.getElementById('toggle').textContent = 'Ocultar';
+  check();
+});
+document.getElementById('copy').addEventListener('click', async e => {
+  try { await navigator.clipboard.writeText(pw.value); e.target.textContent = 'Copiada ✓'; setTimeout(() => e.target.textContent = 'Copiar', 1500); } catch { e.target.textContent = 'No se pudo copiar'; }
+});
+</script>
+</body>
+</html>
